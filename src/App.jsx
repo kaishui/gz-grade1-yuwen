@@ -3,7 +3,7 @@ import Home from './components/Home.jsx'
 import Play from './components/Play.jsx'
 import Result from './components/Result.jsx'
 import { MODES } from './lib/quiz.js'
-import { initSpeech, stopSpeak } from './lib/speech.js'
+import { initSpeech, stopSpeak, unlockAudio } from './lib/speech.js'
 
 const KEY = 'yangcheng-yuwen-v1'
 
@@ -25,6 +25,8 @@ export default function App() {
 
   useEffect(() => {
     initSpeech()
+    window.addEventListener('pointerdown', unlockAudio, { once: true })
+    return () => window.removeEventListener('pointerdown', unlockAudio)
   }, [])
 
   useEffect(() => {

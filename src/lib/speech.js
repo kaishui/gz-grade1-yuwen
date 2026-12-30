@@ -1,6 +1,13 @@
-// 语音朗读：优先使用中文（普通话）语音，支持一次朗读多段内容
+// 语音朗读：优先播放预生成的神经网络人声（自然、免接口），
+// 音频缺失或加载失败时自动回退到浏览器自带中文语音。
 let voice = null
 let ready = false
+let manifestPromise = null
+let session = 0
+let currentAudio = null
+
+const base = import.meta.env.BASE_URL || '/'
+const assetUrl = (name) => `${base}audio/${name}`
 
 function pickVoice() {
   if (typeof window === 'undefined' || !window.speechSynthesis) return null
@@ -15,29 +22,31 @@ function pickVoice() {
 }
 
 export function initSpeech() {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return
+  if (typeof window === 'undefined') return
   voice = pickVoice()
   ready = true
-  window.speechSynthesis.onvoiceschanged = () => {
+  window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
     voice = pickVoice()
+  })
+  if (!manifestPromise) {
+    manifestPromise = fetch(assetUrl('manifest.json'))
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
   }
 }
 
-export function speak(input) {
-  const parts = (Array.isArray(input) ? input : [input]).filter((t) => t && String(t).trim())
-  if (!parts.length || typeof window === 'undefined' || !window.speechSynthesis) return
-  if (!ready) initSpeech()
+function fallbackSpeak(parts) {
   const synth = window.speechSynthesis
+  if (!synth || !parts.length) return
   try {
     synth.cancel()
-    const v = voice || pickVoice()
     parts.forEach((text) => {
       const u = new SpeechSynthesisUtterance(String(text))
       u.lang = 'zh-CN'
       u.rate = 0.72
       u.pitch = 1.1
       u.volume = 1
-      if (v) u.voice = v
+      if (voice) u.voice = voice
       synth.speak(u)
     })
   } catch {
@@ -45,7 +54,82 @@ export function speak(input) {
   }
 }
 
+function playClip(url) {
+  return new Promise((resolve, reject) => {
+    const a = new Audio(url)
+    currentAudio = a
+    a.onended = () => {
+      if (currentAudio === a) currentAudio = null
+      resolve()
+    }
+    a.onerror = () => {
+      if (currentAudio === a) currentAudio = null
+      reject(new Error('audio load failed'))
+    }
+    a.play().catch(reject)
+  })
+}
+
+function stopAudio() {
+  if (currentAudio) {
+    currentAudio.onended = null
+    currentAudio.onerror = null
+    currentAudio.pause()
+    currentAudio.removeAttribute('src')
+    currentAudio.load()
+    currentAudio = null
+  }
+}
+
+// iOS Safari 需要在用户手势里先解锁音频播放，之后才能自动朗读
+let unlocked = false
+export function unlockAudio() {
+  if (unlocked || typeof window === 'undefined') return
+  unlocked = true
+  try {
+    const a = new Audio(
+      'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+    )
+    a.volume = 0
+    a.play().catch(() => {
+      unlocked = false
+    })
+  } catch {
+    unlocked = false
+  }
+}
+
+export function speak(input) {
+  const parts = (Array.isArray(input) ? input : [input]).filter((t) => t && String(t).trim())
+  if (!parts.length || typeof window === 'undefined') return
+  if (!ready) initSpeech()
+  session += 1
+  const my = session
+  stopAudio()
+
+  ;(async () => {
+    const manifest = manifestPromise ? await manifestPromise : null
+    if (my !== session) return
+    if (manifest && parts.every((p) => manifest[p])) {
+      let played = false
+      for (const p of parts) {
+        if (my !== session) return
+        try {
+          await playClip(assetUrl(manifest[p]))
+          played = true
+        } catch {
+          break
+        }
+      }
+      if (played && my === session) return
+    }
+    fallbackSpeak(parts)
+  })()
+}
+
 export function stopSpeak() {
+  session += 1
+  stopAudio()
   if (typeof window !== 'undefined' && window.speechSynthesis) {
     try {
       window.speechSynthesis.cancel()

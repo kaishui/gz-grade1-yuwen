@@ -30,7 +30,7 @@ export default function Play({ mode, soundOn, onToggleSound, onQuit, onFinish })
     if (!q || !soundOn) return
     const parts = [
       ...(q.spoken || [q.prompt]),
-      ...q.options.map((o, i) => `选项${NUM_LABEL[i] || i + 1}，${o.say || o.v}`),
+      ...q.options.flatMap((o, i) => [`选项${NUM_LABEL[i] || i + 1}`, o.say || o.v]),
     ]
     speak(parts)
   }, [q, soundOn])
