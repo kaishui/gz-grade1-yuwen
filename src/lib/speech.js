@@ -1,4 +1,4 @@
-// 语音朗读：优先使用中文（普通话）语音
+// 语音朗读：优先使用中文（普通话）语音，支持一次朗读多段内容
 let voice = null
 let ready = false
 
@@ -23,20 +23,23 @@ export function initSpeech() {
   }
 }
 
-export function speak(text) {
-  if (!text || typeof window === 'undefined' || !window.speechSynthesis) return
+export function speak(input) {
+  const parts = (Array.isArray(input) ? input : [input]).filter((t) => t && String(t).trim())
+  if (!parts.length || typeof window === 'undefined' || !window.speechSynthesis) return
   if (!ready) initSpeech()
   const synth = window.speechSynthesis
   try {
     synth.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = 'zh-CN'
-    u.rate = 0.72
-    u.pitch = 1.12
-    u.volume = 1
     const v = voice || pickVoice()
-    if (v) u.voice = v
-    synth.speak(u)
+    parts.forEach((text) => {
+      const u = new SpeechSynthesisUtterance(String(text))
+      u.lang = 'zh-CN'
+      u.rate = 0.72
+      u.pitch = 1.1
+      u.volume = 1
+      if (v) u.voice = v
+      synth.speak(u)
+    })
   } catch {
     /* 静默失败，不影响游戏 */
   }

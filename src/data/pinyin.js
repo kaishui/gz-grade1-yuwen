@@ -119,11 +119,12 @@ export const BLENDS = [
 ]
 
 // ü 遇 j q x 去两点
+// wrong 里的音节都来自常用字表，保证「读题目」时每个选项都能读准
 export const JQX_RULE = [
-  { sm: 'j', ym: 'ü', right: 'ju', wrong: ['jü', 'jiu', 'jv'], zi: '居' },
-  { sm: 'q', ym: 'üe', right: 'que', wrong: ['qüe', 'qie', 'qu'], zi: '缺' },
-  { sm: 'x', ym: 'üan', right: 'xuan', wrong: ['xüan', 'xian', 'xun'], zi: '选' },
-  { sm: 'j', ym: 'ün', right: 'jun', wrong: ['jün', 'jin', 'jvn'], zi: '军' },
-  { sm: 'x', ym: 'üe', right: 'xue', wrong: ['xüe', 'xie', 'xu'], zi: '雪' },
-  { sm: 'q', ym: 'ü', right: 'qu', wrong: ['qü', 'qiu', 'qv'], zi: '去' },
+  { sm: 'j', ym: 'ü', right: 'ju', wrong: ['jī', 'qù', 'xī'], zi: '居' },
+  { sm: 'q', ym: 'üe', right: 'que', wrong: ['qī', 'xué', 'jīn'], zi: '缺' },
+  { sm: 'x', ym: 'üan', right: 'xuan', wrong: ['xué', 'jīn', 'qīng'], zi: '选' },
+  { sm: 'j', ym: 'ün', right: 'jun', wrong: ['jīn', 'qīng', 'xīn'], zi: '军' },
+  { sm: 'x', ym: 'üe', right: 'xue', wrong: ['xī', 'jī', 'qù'], zi: '雪' },
+  { sm: 'q', ym: 'ü', right: 'qu', wrong: ['qī', 'jī', 'xī'], zi: '去' },
 ]

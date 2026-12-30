@@ -335,6 +335,17 @@ button {
 
 .score-chip { background: #fff; color: var(--ink-soft); border: 2px solid var(--line); }
 .combo-chip { background: #fff0d6; color: #e08a14; }
+.chip-btn {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-soft);
+  border: 2px solid var(--line);
+}
+.chip-btn:active { transform: translateY(1px); }
 
 .qcard {
   position: relative;
@@ -462,6 +473,24 @@ button {
   color: #6f6880;
   line-height: 1.5;
 }
+
+.read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 2px solid var(--accent);
+  color: var(--deep);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 var(--accent);
+  transition: transform 0.1s ease;
+}
+
+.read-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent); }
 
 .options {
   display: grid;

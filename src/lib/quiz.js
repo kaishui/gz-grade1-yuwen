@@ -2,7 +2,8 @@ import { CHARS, RADICAL_NAMES, RADICAL_MEANING } from '../data/characters'
 import {
   SHENGMU, YUNMU, ZHENGTI, CONFUSE_SM, BLENDS, JQX_RULE, SM_SOUND,
 } from '../data/pinyin'
-import { applyTone, otherTones, stripTone, toneNumber } from './tone'
+import { stripTone, toneNumber } from './tone'
+import { PY_KEYS, saySyllable, saySymbol, sayRadical } from './pronounce'
 
 export const MODES = [
   {
@@ -74,21 +75,38 @@ function splitSyllable(py) {
   return { sm: '', rest: base }
 }
 
-function mkOptions(correct, decoys) {
+function mkOptions(correct, decoys, sayFn = (v) => v) {
   const used = new Set([correct])
-  const out = [{ v: correct }]
+  const out = [{ v: correct, say: sayFn(correct) }]
   decoys.forEach((d) => {
     if (d && !used.has(d)) {
       used.add(d)
-      out.push({ v: d })
+      out.push({ v: d, say: sayFn(d) })
     }
   })
   return shuffle(out)
 }
 
-function smDecoys(sm, n = 3) {
-  const list = [...(CONFUSE_SM[sm] || []), ...sample(SHENGMU.filter((s) => s !== sm), 4)]
-  return [...new Set(list)].slice(0, n)
+// 只在「有代表汉字」的音节里挑干扰项，保证读题目时每一个选项都能读准
+function pinyinDecoys(py, n = 3) {
+  const base = stripTone(py)
+  const { sm } = splitSyllable(py)
+  const tone = toneNumber(py)
+  const conf = CONFUSE_SM[sm] || []
+  const scored = PY_KEYS.filter((k) => k !== py)
+    .map((k) => {
+      const s = splitSyllable(k).sm
+      let score = 0
+      if (stripTone(k) === base) score += 100 // 同音节，不同声调
+      if (conf.includes(s)) score += 45 // 易混声母
+      if (s === sm) score += 30 // 同声母
+      if (toneNumber(k) === tone) score += 10
+      return { k, score }
+    })
+    .filter((x) => x.score >= 40)
+    .sort((a, b) => b.score - a.score)
+  const top = scored.slice(0, 12)
+  return sample(top, n).map((x) => x.k)
 }
 
 /* ---------------- 拼音乐园 ---------------- */
@@ -101,6 +119,7 @@ function qClassify() {
   ]
   const g = one(groups)
   const py = one(g.items)
+  const say = saySymbol(py)
   const hintMap = {
     声母: `「${py}」是声母，读得又轻又短。`,
     韵母: `「${py}」是韵母，读的时候声音响亮。`,
@@ -111,7 +130,8 @@ function qClassify() {
     layout: 'pinyin',
     head: py,
     prompt: `「${py}」属于哪一类？`,
-    options: shuffle(groups.map((x) => ({ v: x.cls }))),
+    spoken: [`听一听，这个拼音读：${say}。它属于哪一类？`],
+    options: shuffle(groups.map((x) => ({ v: x.cls, say: x.cls }))),
     answer: g.cls,
     hint: hintMap[g.cls],
     signature: `cls|${py}`,
@@ -120,7 +140,7 @@ function qClassify() {
 
 function qInitial() {
   const b = one(BLENDS)
-  const options = mkOptions(b.sm, smDecoys(b.sm, 3)).map((o) => ({
+  const options = mkOptions(b.sm, smDecoys(b.sm, 3), saySymbol).map((o) => ({
     ...o,
     s: SM_SOUND[o.v] ? `读如「${SM_SOUND[o.v]}」` : '',
   }))
@@ -129,6 +149,7 @@ function qInitial() {
     layout: 'pinyin',
     head: b.py,
     prompt: '这个音节的声母是哪个？',
+    spoken: [`听一听，${saySyllable(b.py)}。这个音节最前面的音是什么？选出它的声母。`],
     options,
     answer: b.sm,
     hint: `${b.py} = ${b.sm} + ${b.ym}，最前面那个就是声母。`,
@@ -146,7 +167,8 @@ function qFinal() {
     layout: 'pinyin',
     head: b.py,
     prompt: '这个音节的韵母是哪个？',
-    options: mkOptions(ym, decoys),
+    spoken: [`听一听，${saySyllable(b.py)}。声母后面的音是什么？选出它的韵母。`],
+    options: mkOptions(ym, decoys, saySymbol),
     answer: ym,
     hint: `${b.py} = ${b.sm} + ${b.ym}，声母后面的部分就是韵母 ${ym}。`,
     signature: `ym|${b.py}`,
@@ -161,7 +183,8 @@ function qZhengtiren() {
     layout: 'text',
     head: '',
     prompt: '下面哪个是整体认读音节？',
-    options: mkOptions(correct, sample(bad, 3)),
+    spoken: ['听一听，下面哪一个，要整个读出来，不用拼？'],
+    options: mkOptions(correct, sample(bad, 3), saySymbol),
     answer: correct,
     hint: `${correct} 是整体认读音节，要整个读出来，不用拼。`,
     signature: `ztr|${correct}`,
@@ -176,7 +199,11 @@ function qJqx() {
     sm: r.sm,
     ym: `ü${r.ym.slice(1)}`,
     prompt: 'j q x 和 ü 相拼，两点要去掉。拼出来是？',
-    options: mkOptions(r.right, r.wrong),
+    spoken: [
+      `小${saySymbol('ü')}见到${saySymbol('j')}、${saySymbol('q')}、${saySymbol('x')}，两点要擦掉。`,
+      `听一听，${saySymbol(r.sm)} 和 ${saySymbol(r.ym)} 拼起来，是哪一个？`,
+    ],
+    options: mkOptions(r.right, r.wrong, saySyllable),
     answer: r.right,
     hint: `ü 遇到 j q x，擦掉眼泪笑嘻嘻：${r.sm} + ${r.ym} = ${r.right}（读作「${r.zi}」）。`,
     signature: `jqx|${r.sm}${r.ym}`,
@@ -187,19 +214,17 @@ function qJqx() {
 
 function qBlend() {
   const b = one(BLENDS)
-  const tone = toneNumber(b.py)
-  const base = stripTone(b.ym)
-  const decoys = []
-  const conf = one(CONFUSE_SM[b.sm] || [])
-  if (conf) decoys.push(applyTone(conf + base, tone))
-  decoys.push(...otherTones(b.py).slice(0, 2))
   return {
     tag: '拼一拼',
     layout: 'blend',
     sm: b.sm,
     ym: b.ym,
     prompt: '把声母和韵母连起来，拼成音节。',
-    options: mkOptions(b.py, decoys).map((o) => ({ ...o, s: '' })),
+    spoken: [
+      `听一听，${saySymbol(b.sm)}，和，${saySymbol(stripTone(b.ym))}。`,
+      '把它们连起来快快读，选出正确的音节。',
+    ],
+    options: mkOptions(b.py, pinyinDecoys(b.py, 3), saySyllable),
     answer: b.py,
     speak: b.zi,
     hint: `${b.sm} + ${b.ym} = ${b.py}，就是「${b.zi}」的读音（${b.ci}）。`,
@@ -216,7 +241,11 @@ function qTone() {
     layout: 'pinyin',
     head: b.py,
     prompt: '这个音节是第几声？',
-    options: names.map((v) => ({ v })),
+    spoken: [
+      `听一听，${saySyllable(b.py)}，这是第几声？`,
+      '第一声平平的，第二声往上扬，第三声拐个弯，第四声往下降。',
+    ],
+    options: names.map((v) => ({ v, say: v })),
     answer: names[toneNumber(b.py) - 1],
     speak: b.zi,
     hint: `${b.py} 的声调符号是第 ${toneNumber(b.py)} 声，读作「${b.zi}」。`,
@@ -228,16 +257,13 @@ function qTone() {
 
 function qChar2Pinyin() {
   const c = one(POOL.filter((x) => toneNumber(x.py) > 0))
-  const { sm, rest } = splitSyllable(c.py)
-  const decoys = otherTones(c.py).slice(0, 2)
-  const conf = one(CONFUSE_SM[sm] || [])
-  if (conf) decoys.push(applyTone(conf + rest, toneNumber(c.py)))
   return {
     tag: '读准字音',
     layout: 'char',
     head: c.z,
     prompt: '这个字读什么？',
-    options: mkOptions(c.py, decoys),
+    spoken: [`听一听，${c.z}。这个字读什么？选出正确的拼音。`],
+    options: mkOptions(c.py, pinyinDecoys(c.py, 3), saySyllable),
     answer: c.py,
     speak: c.ci,
     hint: `${c.z} 读 ${c.py}，可以组词「${c.ci}」。`,
@@ -257,6 +283,7 @@ function qPinyin2Char() {
     layout: 'pinyin',
     head: c.py,
     prompt: '这个拼音是哪个字？',
+    spoken: [`听一听，${saySyllable(c.py)}。这个读音是哪个字？`],
     options: mkOptions(c.z, chars),
     answer: c.z,
     speak: c.ci,
@@ -273,11 +300,10 @@ function qListen() {
     layout: 'listen',
     head: '🔊',
     prompt: '听一听，这是哪个字？',
-    autoSpeak: true,
+    spoken: ['听一听，词语里是哪一个字？', c.ci],
     speak: c.ci,
     options: mkOptions(c.z, sample(others, 3).map((x) => x.z)),
     answer: c.z,
-    speakAgain: c.ci,
     hint: `刚才读的是「${c.ci}」，第一个字是「${c.z}」。`,
     signature: `listen|${c.z}`,
   }
@@ -293,8 +319,10 @@ function qChar2Radical() {
     layout: 'char',
     head: c.z,
     prompt: '这个字的部首是什么？',
+    spoken: [`听一听，${c.z}。这个字的部首是什么？`],
     options: shuffle([c.rd, ...sample(others, 3)]).map((v) => ({
       v,
+      say: sayRadical(v),
       s: RADICAL_NAMES[v] || '',
     })),
     answer: c.rd,
@@ -304,7 +332,7 @@ function qChar2Radical() {
 }
 
 function qRadical2Char() {
-  const c = one(POOL.filter((x) => RADICAL_POOL.filter((r) => r === x.rd).length))
+  const c = one(POOL)
   const others = POOL.filter((x) => x.rd !== c.rd && x.z !== c.z)
   return {
     tag: '部首找字',
@@ -312,6 +340,7 @@ function qRadical2Char() {
     head: c.rd,
     sub: RADICAL_NAMES[c.rd] || '',
     prompt: '哪个字的部首是它？',
+    spoken: [`听一听，${sayRadical(c.rd)}。哪个字的部首是它？`],
     options: mkOptions(c.z, sample(others, 3).map((x) => x.z)),
     answer: c.z,
     hint: `「${c.z}」的部首是「${c.rd}」（${RADICAL_NAMES[c.rd] || ''}）。`,
@@ -327,11 +356,17 @@ function qRadicalMean() {
     head: m.rd,
     sub: m.name,
     prompt: '这个部首，通常和什么有关？',
+    spoken: [`听一听，${sayRadical(m.rd)}。这个部首，通常和什么有关？`],
     options: mkOptions(m.mean, m.wrong),
     answer: m.mean,
     hint: `带「${m.rd}」的字，大多${m.mean}。`,
     signature: `rm|${m.rd}`,
   }
+}
+
+function smDecoys(sm, n = 3) {
+  const list = [...(CONFUSE_SM[sm] || []), ...sample(SHENGMU.filter((s) => s !== sm), 4)]
+  return [...new Set(list)].slice(0, n)
 }
 
 const BUILDERS = {

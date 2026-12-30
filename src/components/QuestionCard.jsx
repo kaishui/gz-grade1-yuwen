@@ -1,4 +1,4 @@
-export default function QuestionCard({ q, soundOn }) {
+export default function QuestionCard({ q, onReadQuestion, soundOn }) {
   const { layout } = q
 
   return (
@@ -30,7 +30,7 @@ export default function QuestionCard({ q, soundOn }) {
         <button
           type="button"
           className="speaker-big"
-          onClick={() => soundOn && q.onSpeak?.()}
+          onClick={onReadQuestion}
           aria-label="再听一次"
         >
           🔊
@@ -39,6 +39,18 @@ export default function QuestionCard({ q, soundOn }) {
       )}
 
       <p className="prompt">{q.prompt}</p>
+
+      {layout !== 'listen' && (
+        <button
+          type="button"
+          className="read-btn"
+          onClick={onReadQuestion}
+          aria-label="朗读题目和选项"
+          title={soundOn ? '读题目和选项' : '声音已关闭，请先打开声音'}
+        >
+          🔊 读题目
+        </button>
+      )}
     </section>
   )
 }

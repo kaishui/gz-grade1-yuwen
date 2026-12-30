@@ -73,7 +73,8 @@ export default function Home({ progress, soundOn, onToggleSound, onStart }) {
         <ul>
           <li>每关 10 道题，答对越多星星越多。</li>
           <li>有 3 颗爱心，答错扣 1 颗，爱心用完就结束啦。</li>
-          <li>点 🔊 可以听读音，跟着读一遍记得更牢。</li>
+          <li>每题会自动读题目和选项，不认字也能玩；点「🔊 读题目」可以再听一次。</li>
+          <li>选完会读出正确答案，跟着读一遍记得更牢。</li>
         </ul>
       </div>
 

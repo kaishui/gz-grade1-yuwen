@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { buildRound } from '../lib/quiz.js'
-import { speak } from '../lib/speech.js'
+import { speak, stopSpeak } from '../lib/speech.js'
 import { sfxCorrect, sfxWrong } from '../lib/sfx.js'
 import QuestionCard from './QuestionCard.jsx'
 
 const TOTAL = 10
 const MAX_HEARTS = 3
+const NUM_LABEL = ['一', '二', '三', '四']
 
-export default function Play({ mode, soundOn, onQuit, onFinish }) {
+export default function Play({ mode, soundOn, onToggleSound, onQuit, onFinish }) {
   const [questions] = useState(() => buildRound(mode.id, TOTAL))
   const [idx, setIdx] = useState(0)
   const [picked, setPicked] = useState(null)
@@ -18,23 +19,45 @@ export default function Play({ mode, soundOn, onQuit, onFinish }) {
   const [score, setScore] = useState(0)
   const [wrong, setWrong] = useState([])
   const timer = useRef(null)
+  const speakTimer = useRef(null)
 
   const q = questions[idx]
   const answered = picked !== null
   const isRight = answered && q && picked === q.answer
 
-  useEffect(() => {
-    if (!q || !q.autoSpeak) return undefined
-    const t = setTimeout(() => {
-      if (soundOn) speak(q.speak)
-    }, 360)
-    return () => clearTimeout(t)
+  // 每题自动朗读题干 + 四个选项，孩子不认字也能听懂
+  const readQuestion = useCallback(() => {
+    if (!q || !soundOn) return
+    const parts = [
+      ...(q.spoken || [q.prompt]),
+      ...q.options.map((o, i) => `选项${NUM_LABEL[i] || i + 1}，${o.say || o.v}`),
+    ]
+    speak(parts)
   }, [q, soundOn])
 
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    if (!q || !soundOn) return undefined
+    const t = setTimeout(() => readQuestion(), 450)
+    return () => clearTimeout(t)
+  }, [q, soundOn, readQuestion])
+
+  useEffect(() => {
+    if (!soundOn) stopSpeak()
+  }, [soundOn])
+
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      clearTimeout(speakTimer.current)
+      stopSpeak()
+    },
+    [],
+  )
 
   const endRound = (done, wrongList, comboBest, totalScore) => {
     clearTimeout(timer.current)
+    clearTimeout(speakTimer.current)
+    stopSpeak()
     const total = questions.length
     const ratio = done / total
     const stars = done === total ? 3 : ratio >= 0.7 ? 2 : ratio >= 0.4 ? 1 : 0
@@ -54,6 +77,8 @@ export default function Play({ mode, soundOn, onQuit, onFinish }) {
     if (answered || !q) return
     const ok = v === q.answer
     setPicked(v)
+    const rightOpt = q.options.find((o) => o.v === q.answer)
+    const feedbackSay = q.speak || rightOpt?.say
 
     if (ok) {
       sfxCorrect()
@@ -66,7 +91,9 @@ export default function Play({ mode, soundOn, onQuit, onFinish }) {
       setCombo(nextCombo)
       setBestCombo(nextBest)
       setCorrectCount(nextDone)
-      if (soundOn && q.speak) setTimeout(() => speak(q.speak), 280)
+      if (soundOn && feedbackSay) {
+        speakTimer.current = setTimeout(() => speak(feedbackSay), 280)
+      }
       timer.current = setTimeout(() => {
         goNext(nextDone, wrong, nextBest, nextScore)
       }, 1500)
@@ -77,7 +104,9 @@ export default function Play({ mode, soundOn, onQuit, onFinish }) {
       setHearts(nextHearts)
       const nextWrong = [...wrong, q]
       setWrong(nextWrong)
-      if (soundOn && q.speak) setTimeout(() => speak(q.speak), 320)
+      if (soundOn && feedbackSay) {
+        speakTimer.current = setTimeout(() => speak(feedbackSay), 320)
+      }
       if (nextHearts <= 0) {
         timer.current = setTimeout(() => {
           endRound(correctCount, nextWrong, bestCombo, score)
@@ -117,14 +146,17 @@ export default function Play({ mode, soundOn, onQuit, onFinish }) {
         </span>
         <span className="score-chip">得分 {score}</span>
         {combo >= 2 && <span className="combo-chip">连击 ×{combo} 🔥</span>}
+        <button
+          type="button"
+          className="chip-btn"
+          onClick={onToggleSound}
+          aria-label={soundOn ? '关闭声音' : '打开声音'}
+        >
+          {soundOn ? '🔊 声音开' : '🔇 声音关'}
+        </button>
       </div>
 
-      {q && (
-        <QuestionCard
-          q={{ ...q, onSpeak: () => speak(q.speak) }}
-          soundOn={soundOn}
-        />
-      )}
+      {q && <QuestionCard q={q} soundOn={soundOn} onReadQuestion={readQuestion} />}
 
       <div className={`options ${wide ? 'wide' : ''}`}>
         {q &&

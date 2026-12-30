@@ -79,7 +79,14 @@ export default function App() {
           />
         )}
         {screen === 'play' && (
-          <Play key={round} mode={mode} soundOn={soundOn} onQuit={home} onFinish={finish} />
+          <Play
+            key={round}
+            mode={mode}
+            soundOn={soundOn}
+            onToggleSound={() => setSoundOn((s) => !s)}
+            onQuit={home}
+            onFinish={finish}
+          />
         )}
         {screen === 'result' && result && (
           <Result
