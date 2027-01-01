@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import Home from './components/Home.jsx'
 import Play from './components/Play.jsx'
 import Result from './components/Result.jsx'
+import Drill from './components/Drill.jsx'
 import { MODES } from './lib/quiz.js'
+import { ensureDrill } from './lib/drill.js'
 import { initSpeech, stopSpeak, unlockAudio } from './lib/speech.js'
 
 const KEY = 'yangcheng-yuwen-v1'
@@ -43,7 +45,7 @@ export default function App() {
     setModeId(id)
     setResult(null)
     setRound((r) => r + 1)
-    setScreen('play')
+    setScreen(id === 'drill' ? 'drill' : 'play')
   }, [])
 
   const finish = useCallback(
@@ -58,6 +60,10 @@ export default function App() {
     },
     [modeId],
   )
+
+  const saveDrill = useCallback((drill) => {
+    setProgress((p) => ({ ...p, drill }))
+  }, [])
 
   const home = useCallback(() => {
     stopSpeak()
@@ -88,6 +94,16 @@ export default function App() {
             onToggleSound={() => setSoundOn((s) => !s)}
             onQuit={home}
             onFinish={finish}
+          />
+        )}
+        {screen === 'drill' && (
+          <Drill
+            key={round}
+            drill={ensureDrill(progress)}
+            soundOn={soundOn}
+            onToggleSound={() => setSoundOn((s) => !s)}
+            onHome={home}
+            onDrillChange={saveDrill}
           />
         )}
         {screen === 'result' && result && (

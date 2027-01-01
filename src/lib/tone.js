@@ -49,7 +49,7 @@ export function applyTone(base, tone) {
   if (base.includes('o')) return base.replace('o', pick('o'))
   if (base.includes('e')) return base.replace('e', pick('e'))
   if (base.includes('iu')) return base.replace('iu', `i${pick('u')}`)
-  if (base.includes('ui')) return base.replace('ui', `${pick('i')}u`)
+  if (base.includes('ui')) return base.replace('ui', `u${pick('i')}`)
   const last = Math.max(base.lastIndexOf('i'), base.lastIndexOf('u'), base.lastIndexOf('ü'))
   if (last >= 0) {
     return base.slice(0, last) + pick(base[last]) + base.slice(last + 1)
