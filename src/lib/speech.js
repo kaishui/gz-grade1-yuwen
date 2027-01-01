@@ -54,19 +54,25 @@ function fallbackSpeak(parts) {
   }
 }
 
+const CLIP_TIMEOUT = 12000
+
 function playClip(url) {
   return new Promise((resolve, reject) => {
     const a = new Audio(url)
     currentAudio = a
-    a.onended = () => {
+    // 网络卡顿时音频可能既不播放完也不报错，超时后放弃人声、走系统朗读兜底
+    const timer = setTimeout(() => {
       if (currentAudio === a) currentAudio = null
-      resolve()
-    }
-    a.onerror = () => {
+      reject(new Error('audio timeout'))
+    }, CLIP_TIMEOUT)
+    const done = (fn, arg) => {
+      clearTimeout(timer)
       if (currentAudio === a) currentAudio = null
-      reject(new Error('audio load failed'))
+      fn(arg)
     }
-    a.play().catch(reject)
+    a.onended = () => done(resolve)
+    a.onerror = () => done(reject, new Error('audio load failed'))
+    a.play().catch((e) => done(reject, e))
   })
 }
 
