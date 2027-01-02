@@ -1,8 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// GitHub Pages 项目站点路径：https://kaishui.github.io/gz-grade1-yuwen/
+// 相对路径基准：同一份 dist 同时适配 GitHub Pages 子路径与 WorkBuddy 根路径部署
 export default defineConfig({
-  base: '/gz-grade1-yuwen/',
+  base: './',
   plugins: [react()],
 })

@@ -66,7 +66,14 @@ npm run preview
 
 ## 部署
 
-推送到 `main` 分支后，GitHub Actions 自动构建并部署到 GitHub Pages。Vite 的 `base` 已配置为 `/gz-grade1-yuwen/`。
+双通道发布，共用同一份构建产物：
+
+| 通道 | 触发方式 | 访问入口 |
+| --- | --- | --- |
+| GitHub Pages | 推送 `main` 或手动触发 `.github/workflows/deploy.yml` | <https://kaishui.github.io/gz-grade1-yuwen/> |
+| WorkBuddy 应用 | 在 WorkBuddy 中发布 `dist/` 目录（静态站点） | WorkBuddy 分享链接 |
+
+Vite 的 `base` 配置为 `./`（相对路径），因此 `dist/` 无需重新构建即可同时部署到 GitHub Pages 项目子路径与 WorkBuddy 域名根路径，语音素材 `./audio/` 在两侧均可正确加载。
 
 ## 技术栈
 
